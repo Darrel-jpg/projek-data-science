@@ -14,7 +14,7 @@ Catatan penting:
 
 ```text
 projek data science/
-├── app.py                        # Aplikasi web Streamlit (5 halaman)
+├── app.py                        # Aplikasi web Streamlit satu halaman (Rekomendasi Komoditas)
 ├── dataset/
 │   └── Crop_recommendation.csv   # Dataset lokal (tidak dimodifikasi)
 ├── models/

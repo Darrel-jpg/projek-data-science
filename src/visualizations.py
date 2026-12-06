@@ -261,3 +261,130 @@ def plot_top_probabilities(candidates: list[dict]) -> go.Figure:
         margin=dict(l=40, r=24, t=46, b=32),
     )
     return fig
+
+
+def plot_crop_profile_comparison(
+    user_inputs: dict[str, float],
+    crop_profile: dict[str, dict[str, float]],
+    train_ranges: dict[str, dict[str, float]],
+    feature_cols: list[str],
+    crop_label: str,
+) -> go.Figure:
+    """Membandingkan input pengguna terhadap rentang kuartil (Q25-Q75) kelas komoditas pada data latih."""
+    ordered_cols = list(reversed(feature_cols))
+    labels = [get_feature_label(col) for col in ordered_cols]
+
+    fig = go.Figure()
+
+    for idx, col in enumerate(ordered_cols):
+        global_min = float(train_ranges[col]["min"])
+        global_max = float(train_ranges[col]["max"])
+        span = global_max - global_min if global_max > global_min else 1.0
+
+        def norm(val: float) -> float:
+            return ((val - global_min) / span) * 100.0
+
+        prof = crop_profile[col]
+        q25_n = norm(float(prof["q25"]))
+        q75_n = norm(float(prof["q75"]))
+        med_n = norm(float(prof["median"]))
+        raw_user = float(user_inputs[col])
+        user_n = max(-6.0, min(106.0, norm(raw_user)))
+        in_iqr = float(prof["q25"]) <= raw_user <= float(prof["q75"])
+
+        # Latar rentang penuh data latih (0-100%)
+        fig.add_trace(
+            go.Scatter(
+                x=[0.0, 100.0],
+                y=[labels[idx], labels[idx]],
+                mode="lines",
+                line=dict(color="#E2E8F0", width=6),
+                hoverinfo="skip",
+                showlegend=(idx == 0),
+                name="Rentang Data Latih",
+            )
+        )
+        # Rentang kuartil khas komoditas (Q25-Q75)
+        fig.add_trace(
+            go.Scatter(
+                x=[q25_n, q75_n],
+                y=[labels[idx], labels[idx]],
+                mode="lines",
+                line=dict(color="#86EFAC", width=11),
+                hovertemplate=(
+                    f"<b>{labels[idx]}</b><br>"
+                    f"Rentang khas {crop_label} (Q25–Q75): {prof['q25']:.2f} – {prof['q75']:.2f}<br>"
+                    f"Median {crop_label}: {prof['median']:.2f}<extra></extra>"
+                ),
+                showlegend=(idx == 0),
+                name=f"Rentang Khas {crop_label} (Q25–Q75)",
+            )
+        )
+        # Median komoditas
+        fig.add_trace(
+            go.Scatter(
+                x=[med_n],
+                y=[labels[idx]],
+                mode="markers",
+                marker=dict(
+                    symbol="line-ns-open",
+                    size=13,
+                    color="#15803D",
+                    line=dict(width=2.5, color="#15803D"),
+                ),
+                hovertemplate=(
+                    f"<b>{labels[idx]}</b><br>"
+                    f"Median {crop_label}: {prof['median']:.2f}<extra></extra>"
+                ),
+                showlegend=(idx == 0),
+                name=f"Median {crop_label}",
+            )
+        )
+        # Nilai input pengguna
+        fig.add_trace(
+            go.Scatter(
+                x=[user_n],
+                y=[labels[idx]],
+                mode="markers",
+                marker=dict(
+                    size=10,
+                    color="#0F172A",
+                    line=dict(width=2, color="#FFFFFF"),
+                ),
+                hovertemplate=(
+                    f"<b>{labels[idx]}</b><br>"
+                    f"Input Anda: <b>{raw_user:.2f}</b><br>"
+                    f"Status Q25–Q75 {crop_label}: {'Di dalam rentang khas' if in_iqr else 'Di luar rentang khas'} "
+                    f"({prof['q25']:.2f} – {prof['q75']:.2f})<extra></extra>"
+                ),
+                showlegend=(idx == 0),
+                name="Input Anda",
+            )
+        )
+
+    fig.update_layout(
+        height=310,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#1E293B", size=12),
+        margin=dict(l=10, r=16, t=34, b=24),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0,
+            font=dict(size=11),
+        ),
+        hoverlabel=dict(bgcolor="#FFFFFF", font_color="#0F172A"),
+        xaxis=dict(
+            range=[-8, 108],
+            tickvals=[0, 25, 50, 75, 100],
+            ticktext=["Min", "25%", "50%", "75%", "Max"],
+            gridcolor="#F1F5F9",
+            zeroline=False,
+            title="Posisi Relatif terhadap Rentang Data Latih",
+        ),
+        yaxis=dict(gridcolor="rgba(0,0,0,0)"),
+    )
+    return fig

@@ -1,10 +1,9 @@
-"""Pengujian otomatis untuk alur data, pelatihan model, rekomendasi, dan aplikasi Streamlit."""
+"""Pengujian otomatis untuk alur data, pelatihan model, visualisasi, rekomendasi, dan UI Streamlit."""
 
 from pathlib import Path
 import sys
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -27,6 +26,18 @@ from src.recommender import (
     load_trained_artifacts,
     predict_commodity,
     validate_and_check_ranges,
+)
+from src.train_model import train_and_evaluate
+from src.visualizations import (
+    plot_confusion_matrix,
+    plot_correlation_heatmap,
+    plot_crop_profile_comparison,
+    plot_feature_by_crop_boxplot,
+    plot_feature_distribution,
+    plot_feature_importance,
+    plot_model_comparison,
+    plot_target_distribution,
+    plot_top_probabilities,
 )
 
 
@@ -68,6 +79,22 @@ def test_preprocessing_and_stratified_split():
     assert len(X_test) == 440
     assert y_train.nunique() == 22
     assert y_test.nunique() == 22
+
+
+def test_training_pipeline_reproducible(tmp_path: Path):
+    model_path = tmp_path / "best_model.joblib"
+    eval_path = tmp_path / "evaluation_results.json"
+
+    results = train_and_evaluate(
+        model_output_path=model_path,
+        eval_output_path=eval_path,
+    )
+    assert model_path.exists()
+    assert eval_path.exists()
+    assert len(results["model_results"]) == 3
+    assert results["best_model_name"] == "Random Forest"
+    assert results["n_rows_total"] == 2200
+    assert len(results["crop_feature_profiles"]) == 22
 
 
 def test_trained_model_artifacts_and_prediction():
@@ -120,17 +147,53 @@ def test_missing_model_raises_friendly_error(tmp_path: Path):
         )
 
 
-def test_streamlit_app_all_pages_and_recommendation_flow():
+def test_visualizations_build_clean_figures():
+    df, path = load_dataset()
+    feature_cols, target_col = infer_schema(df)
+    summary = explore_dataset(df, feature_cols, target_col, path)
+    model, eval_data = load_trained_artifacts()
+
+    assert plot_target_distribution(summary["target_distribution"]).data
+    assert plot_feature_distribution(df, "N").data
+    assert plot_feature_by_crop_boxplot(df, "N", target_col).data
+    assert plot_correlation_heatmap(summary["correlation_matrix"]).data
+    assert plot_model_comparison(eval_data["model_results"]).data
+
+    best_entry = next(
+        m for m in eval_data["model_results"] if m["model_name"] == eval_data["best_model_name"]
+    )
+    assert plot_confusion_matrix(
+        best_entry["confusion_matrix"], eval_data["class_labels"], eval_data["best_model_name"]
+    ).data
+    assert plot_feature_importance(
+        eval_data["feature_importance"]["records"],
+        eval_data["feature_importance"]["method_label"],
+    ).data
+
+    sample = eval_data["sample_examples"][0]["values"]
+    pred = predict_commodity(model, sample, feature_cols, top_k=3)
+    assert plot_top_probabilities(pred["top_candidates"]).data
+    crop = pred["predicted_crop"]
+    assert plot_crop_profile_comparison(
+        sample,
+        eval_data["crop_feature_profiles"][crop],
+        eval_data["train_feature_ranges"],
+        feature_cols,
+        crop,
+    ).data
+
+
+def test_streamlit_single_page_recommendation_flow():
+    from streamlit.testing.v1 import AppTest
+
     at = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=20)
     at.run()
     assert not at.exception
 
-    # Klik tombol navigasi dari Beranda menuju Rekomendasi Komoditas
-    at.button[0].click().run()
-    assert not at.exception
-    assert at.session_state["current_page"] == "Rekomendasi Komoditas"
+    # Pastikan hanya satu halaman (tidak ada navigasi multi-halaman di sidebar)
+    assert len(at.sidebar.radio) == 0
 
-    # Pastikan input awal kosong (None) dan klik Prediksi menghasilkan validasi error
+    # Pastikan seluruh input awal kosong (None) dan klik Prediksi menghasilkan validasi error
     for col in ["N", "P", "K", "temperature", "humidity", "ph", "rainfall"]:
         assert at.session_state[f"input_{col}"] is None
 
@@ -138,10 +201,11 @@ def test_streamlit_app_all_pages_and_recommendation_flow():
     pred_btn.click().run()
     assert not at.exception
     assert len(at.error) == 7
+    assert at.session_state["prediction_output"] is None
 
-    # Muat contoh input uji coba lalu prediksi
-    load_sample_btn = next(b for b in at.button if b.label == "Muat Contoh Input")
-    load_sample_btn.click().run()
+    # Muat salah satu contoh sampel uji coba lalu prediksi
+    sample_btn = next(b for b in at.button if b.label.startswith("Sampel:"))
+    sample_btn.click().run()
     assert not at.exception
     assert at.session_state["input_N"] is not None
 
@@ -165,8 +229,3 @@ def test_streamlit_app_all_pages_and_recommendation_flow():
     assert not at.exception
     assert at.session_state["input_N"] is None
     assert at.session_state["prediction_output"] is None
-
-    # Uji halaman Eksplorasi Dataset, Evaluasi Model, dan Tentang Sistem
-    for page_name in ["Eksplorasi Dataset", "Evaluasi Model", "Tentang Sistem"]:
-        at.sidebar.radio[0].set_value(page_name).run()
-        assert not at.exception

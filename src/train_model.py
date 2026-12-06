@@ -127,6 +127,21 @@ def _extract_sample_examples(
     return examples
 
 
+def _compute_crop_feature_profiles(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    feature_cols: list[str],
+) -> dict[str, dict[str, dict[str, float]]]:
+    """Menghitung profil kuartil dan rentang fitur per kelas komoditas dari data latih."""
+    train_df = X_train.copy()
+    train_df["_target"] = y_train.values
+
+    profiles: dict[str, dict[str, dict[str, float]]] = {}
+    for crop, group in train_df.groupby("_target"):
+        profiles[str(crop)] = compute_feature_ranges(group, feature_cols)
+    return profiles
+
+
 def train_and_evaluate(
     dataset_path: Path | None = None,
     model_output_path: Path | None = None,
@@ -266,6 +281,7 @@ def train_and_evaluate(
     )
 
     sample_examples = _extract_sample_examples(X_train, y_train, feature_cols)
+    crop_feature_profiles = _compute_crop_feature_profiles(X_train, y_train, feature_cols)
 
     target_model_path = model_output_path if model_output_path is not None else BEST_MODEL_PATH
     target_eval_path = eval_output_path if eval_output_path is not None else EVALUATION_RESULTS_PATH
@@ -294,6 +310,7 @@ def train_and_evaluate(
         "model_results": model_results,
         "feature_importance": feature_importance,
         "sample_examples": sample_examples,
+        "crop_feature_profiles": crop_feature_profiles,
     }
 
     with target_eval_path.open("w", encoding="utf-8") as f:
