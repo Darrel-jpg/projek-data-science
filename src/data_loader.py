@@ -1,5 +1,3 @@
-"""Modul pemuatan dan eksplorasi awal dataset (Data Understanding)."""
-
 from pathlib import Path
 from typing import Any
 

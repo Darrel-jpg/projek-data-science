@@ -1,5 +1,3 @@
-"""Aplikasi web satu halaman Sistem Rekomendasi Komoditas Pertanian berbasis Streamlit."""
-
 import html
 from typing import Any
 
@@ -22,7 +20,6 @@ from src.visualizations import plot_crop_profile_comparison
 
 
 def inject_custom_styles() -> None:
-    """Menerapkan desain dashboard Bento modern satu halaman yang ringkas dan bersih."""
     st.markdown(
         """
         <style>
@@ -409,12 +406,12 @@ def inject_custom_styles() -> None:
 
 @st.cache_resource(show_spinner=False)
 def get_model_bundle() -> tuple[Any, dict[str, Any]]:
-    """Memuat pipeline model terlatih dan metadata evaluasi dari disk."""
+    # Memuat pipeline model terlatih dan metadata evaluasi dari disk
     return load_trained_artifacts()
 
 
 def _reset_recommendation_form(feature_cols: list[str]) -> None:
-    """Mengosongkan seluruh kolom input dan membersihkan hasil prediksi sebelumnya."""
+    # Mengosongkan seluruh kolom input dan membersihkan hasil prediksi sebelumnya
     for col in feature_cols:
         st.session_state[f"input_{col}"] = None
     st.session_state["prediction_output"] = None
@@ -423,7 +420,7 @@ def _reset_recommendation_form(feature_cols: list[str]) -> None:
 
 
 def _apply_sample_example(example_values: dict[str, float], feature_cols: list[str]) -> None:
-    """Mengisi formulir dengan satu contoh baris nyata dari data latih."""
+    # Mengisi formulir dengan satu contoh baris nyata dari data latih
     for col in feature_cols:
         st.session_state[f"input_{col}"] = float(example_values[col])
     st.session_state["prediction_output"] = None
@@ -432,7 +429,6 @@ def _apply_sample_example(example_values: dict[str, float], feature_cols: list[s
 
 
 def _render_header_bar() -> None:
-    """Menampilkan header aplikasi satu halaman secara ringkas."""
     with st.container(key="top_header_card", border=False):
         st.markdown(
             """
@@ -453,7 +449,7 @@ def _render_parameter_status_table(
     feature_cols: list[str],
     train_ranges: dict[str, dict[str, float]],
 ) -> None:
-    """Menampilkan daftar ringkas nilai input terhadap rentang data latih."""
+    # Menampilkan daftar ringkas nilai input terhadap rentang data latih
     rows_html: list[str] = []
     for col in feature_cols:
         label = html.escape(get_feature_label(col))
@@ -509,7 +505,6 @@ def _render_parameter_status_table(
 
 
 def _render_input_column(eval_data: dict[str, Any], model: Any) -> None:
-    """Kolom kiri Bento: formulir parameter input dan ringkasan rentang data latih."""
     feature_cols: list[str] = eval_data["feature_cols"]
     train_ranges: dict[str, dict[str, float]] = eval_data["train_feature_ranges"]
     sample_examples: list[dict[str, Any]] = eval_data.get("sample_examples", [])
@@ -667,7 +662,6 @@ def _render_input_column(eval_data: dict[str, Any], model: Any) -> None:
 
 
 def _render_result_column(eval_data: dict[str, Any]) -> None:
-    """Kolom kanan Bento: hasil rekomendasi utama, kandidat teratas, dan grafik profil."""
     feature_cols: list[str] = eval_data["feature_cols"]
     train_ranges: dict[str, dict[str, float]] = eval_data["train_feature_ranges"]
     crop_profiles: dict[str, dict[str, dict[str, float]]] = eval_data.get(
@@ -815,7 +809,6 @@ def _render_result_column(eval_data: dict[str, Any]) -> None:
 
 
 def main() -> None:
-    """Titik masuk aplikasi satu halaman Rekomendasi Komoditas Pertanian."""
     st.set_page_config(
         page_title="Rekomendasi Komoditas Pertanian",
         layout="wide",

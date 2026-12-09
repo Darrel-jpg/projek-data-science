@@ -1,5 +1,3 @@
-"""Skrip training, evaluasi komparatif, dan penyimpanan model terbaik."""
-
 from datetime import datetime, timezone
 import json
 from pathlib import Path

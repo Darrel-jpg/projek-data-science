@@ -1,5 +1,3 @@
-"""Modul inferensi, validasi rentang input, dan rekomendasi komoditas."""
-
 import json
 import math
 from pathlib import Path

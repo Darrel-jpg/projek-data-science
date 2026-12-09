@@ -1,5 +1,3 @@
-"""Konfigurasi path, metadata fitur, dan konstanta sistem."""
-
 from pathlib import Path
 from typing import TypedDict
 
