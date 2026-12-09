@@ -37,29 +37,6 @@ projek data science/
 └── .gitignore
 ```
 
-## Persyaratan Python
-
-- Python **3.10** atau lebih baru (diuji pada Python **3.14.2**).
-
-## Instalasi dan Persiapan Lingkungan (Windows PowerShell)
-
-1. Buka folder proyek di terminal PowerShell, lalu buat dan aktifkan *virtual environment*:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-> Jika eksekusi skrip PowerShell dibatasi oleh kebijakan lokal, jalankan terlebih dahulu:
-> `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`
-
-2. Pasang seluruh dependensi proyek:
-
-```powershell
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
 ## Cara Menjalankan Training Model
 
 Jalankan skrip training sebelum membuka aplikasi (atau setiap kali ingin melatih ulang dan memperbarui artefak di folder `models/`):
