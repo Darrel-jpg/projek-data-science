@@ -1,5 +1,11 @@
 {
-  "generated_at_utc": "2026-12-06T17:23:03.583400+00:00",
+  "generated_at_utc": "2026-12-11T07:25:23.714545+00:00",
+  "environment": {
+    "python_version": "3.14.2",
+    "scikit_learn_version": "1.8.0",
+    "numpy_version": "2.4.4",
+    "joblib_version": "1.5.3"
+  },
   "dataset_file": "Crop_recommendation.csv",
   "n_rows_total": 2200,
   "n_train": 1760,

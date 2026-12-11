@@ -1,12 +1,14 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import platform
 import sys
 from typing import Any
 
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import (
     accuracy_score,
@@ -290,6 +292,12 @@ def train_and_evaluate(
 
     evaluation_payload: dict[str, Any] = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "environment": {
+            "python_version": platform.python_version(),
+            "scikit_learn_version": sklearn.__version__,
+            "numpy_version": np.__version__,
+            "joblib_version": joblib.__version__,
+        },
         "dataset_file": resolved_dataset_path.name,
         "n_rows_total": int(len(X)),
         "n_train": int(len(X_train)),

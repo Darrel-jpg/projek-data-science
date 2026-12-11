@@ -407,7 +407,7 @@ def inject_custom_styles() -> None:
 @st.cache_resource(show_spinner=False)
 def get_model_bundle() -> tuple[Any, dict[str, Any]]:
     # Memuat pipeline model terlatih dan metadata evaluasi dari disk
-    return load_trained_artifacts()
+    return load_trained_artifacts(allow_rebuild_on_incompatible=True)
 
 
 def _reset_recommendation_form(feature_cols: list[str]) -> None:

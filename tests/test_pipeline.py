@@ -147,6 +147,29 @@ def test_missing_model_raises_friendly_error(tmp_path: Path):
         )
 
 
+def test_incompatible_model_rebuilds_cleanly(tmp_path: Path):
+    import json
+
+    model_path = tmp_path / "best_model.joblib"
+    eval_path = tmp_path / "evaluation_results.json"
+
+    # Simulasi artefak model yang gagal dimuat akibat perbedaan versi scikit-learn
+    model_path.write_bytes(b"corrupt-or-incompatible-joblib")
+    eval_path.write_text(
+        json.dumps({"environment": {"scikit_learn_version": "0.0.0-mismatch"}}),
+        encoding="utf-8",
+    )
+
+    model, eval_data = load_trained_artifacts(
+        model_path=model_path,
+        eval_path=eval_path,
+        allow_rebuild_on_incompatible=True,
+    )
+    assert hasattr(model, "predict")
+    assert eval_data["best_model_name"] == "Random Forest"
+    assert "scikit_learn_version" in eval_data["environment"]
+
+
 def test_visualizations_build_clean_figures():
     df, path = load_dataset()
     feature_cols, target_col = infer_schema(df)

@@ -1,10 +1,12 @@
 import json
 import math
 from pathlib import Path
+import tempfile
 from typing import Any
 
 import joblib
 import pandas as pd
+import sklearn
 
 from src.config import (
     BEST_MODEL_PATH,
@@ -22,29 +24,95 @@ class PredictionInputError(ValueError):
     """Error ketika input pengguna tidak lengkap atau tidak valid."""
 
 
+def _rebuild_compatible_artifacts(
+    target_model_path: Path,
+    target_eval_path: Path,
+) -> tuple[Any, dict[str, Any]]:
+    """Melatih ulang artefak model agar kompatibel dengan versi scikit-learn di lingkungan aktif."""
+    from src.train_model import train_and_evaluate
+
+    try:
+        eval_data = train_and_evaluate(
+            model_output_path=target_model_path,
+            eval_output_path=target_eval_path,
+        )
+        model = joblib.load(target_model_path)
+        return model, eval_data
+    except OSError:
+        fallback_dir = Path(tempfile.gettempdir()) / "agro_insight_models"
+        fallback_model = fallback_dir / target_model_path.name
+        fallback_eval = fallback_dir / target_eval_path.name
+        eval_data = train_and_evaluate(
+            model_output_path=fallback_model,
+            eval_output_path=fallback_eval,
+        )
+        model = joblib.load(fallback_model)
+        return model, eval_data
+
+
 def load_trained_artifacts(
     model_path: Path | None = None,
     eval_path: Path | None = None,
+    allow_rebuild_on_incompatible: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
     """Memuat pipeline model tersimpan (.joblib) dan metadata evaluasi (.json)."""
     resolved_model_path = model_path if model_path is not None else BEST_MODEL_PATH
     resolved_eval_path = eval_path if eval_path is not None else EVALUATION_RESULTS_PATH
 
-    if not resolved_model_path.exists():
-        raise ModelNotAvailableError(
-            f"File model terlatih tidak ditemukan di '{resolved_model_path}'. "
-            "Jalankan perintah training terlebih dahulu: python -m src.train_model"
-        )
-
-    if not resolved_eval_path.exists():
+    if not resolved_model_path.exists() or not resolved_eval_path.exists():
+        if allow_rebuild_on_incompatible:
+            try:
+                return _rebuild_compatible_artifacts(resolved_model_path, resolved_eval_path)
+            except Exception as exc:
+                raise ModelNotAvailableError(
+                    f"Artefak model belum tersedia dan gagal dibangun ulang otomatis: {exc}"
+                ) from exc
+        if not resolved_model_path.exists():
+            raise ModelNotAvailableError(
+                f"File model terlatih tidak ditemukan di '{resolved_model_path}'. "
+                "Jalankan perintah training terlebih dahulu: python -m src.train_model"
+            )
         raise ModelNotAvailableError(
             f"File hasil evaluasi tidak ditemukan di '{resolved_eval_path}'. "
             "Jalankan perintah training terlebih dahulu: python -m src.train_model"
         )
 
     try:
+        with resolved_eval_path.open("r", encoding="utf-8") as f:
+            eval_data = json.load(f)
+    except Exception as exc:
+        if allow_rebuild_on_incompatible:
+            try:
+                return _rebuild_compatible_artifacts(resolved_model_path, resolved_eval_path)
+            except Exception as rebuild_exc:
+                raise ModelNotAvailableError(
+                    f"Gagal membaca metadata evaluasi dan gagal membangun ulang: {rebuild_exc}"
+                ) from rebuild_exc
+        raise ModelNotAvailableError(
+            f"Gagal membaca metadata evaluasi '{resolved_eval_path.name}': {exc}"
+        ) from exc
+
+    saved_sklearn = eval_data.get("environment", {}).get("scikit_learn_version")
+    if allow_rebuild_on_incompatible and saved_sklearn != sklearn.__version__:
+        try:
+            return _rebuild_compatible_artifacts(resolved_model_path, resolved_eval_path)
+        except Exception as rebuild_exc:
+            raise ModelNotAvailableError(
+                f"Versi scikit-learn berbeda (model={saved_sklearn}, runtime={sklearn.__version__}) "
+                f"dan rebuild otomatis gagal: {rebuild_exc}"
+            ) from rebuild_exc
+
+    try:
         model = joblib.load(resolved_model_path)
     except Exception as exc:
+        if allow_rebuild_on_incompatible:
+            try:
+                return _rebuild_compatible_artifacts(resolved_model_path, resolved_eval_path)
+            except Exception as rebuild_exc:
+                raise ModelNotAvailableError(
+                    f"Gagal memuat '{resolved_model_path.name}' ({exc}) "
+                    f"dan rebuild otomatis gagal: {rebuild_exc}"
+                ) from rebuild_exc
         raise ModelNotAvailableError(
             f"Gagal memuat file model '{resolved_model_path.name}': {exc}"
         ) from exc
@@ -53,14 +121,6 @@ def load_trained_artifacts(
         raise ModelNotAvailableError(
             f"Objek yang dimuat dari '{resolved_model_path.name}' tidak memiliki metode predict()."
         )
-
-    try:
-        with resolved_eval_path.open("r", encoding="utf-8") as f:
-            eval_data = json.load(f)
-    except Exception as exc:
-        raise ModelNotAvailableError(
-            f"Gagal membaca metadata evaluasi '{resolved_eval_path.name}': {exc}"
-        ) from exc
 
     return model, eval_data
 
